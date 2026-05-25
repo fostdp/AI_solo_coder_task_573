@@ -1,0 +1,39 @@
+# ============================================
+# WASM构建阶段 Dockerfile
+# 使用AssemblyScript编译复合材料计算模块
+# ============================================
+
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+# 安装AssemblyScript编译依赖
+COPY package*.json ./
+RUN npm ci --only=production
+
+# 复制WASM源代码
+COPY wasm/assembly ./wasm/assembly
+COPY wasm/asconfig.json ./wasm/
+
+# 安装AssemblyScript编译器
+RUN npm install --save-dev assemblyscript
+
+# 编译WASM模块
+RUN cd wasm && npx asc assembly/index.ts --target release --outFile ../build/wasm/release.wasm
+
+# 验证编译结果
+RUN ls -la /app/build/wasm/
+
+# ============================================
+# 输出阶段 - 只保留编译好的WASM文件
+# ============================================
+FROM alpine:latest AS output
+
+WORKDIR /output
+
+COPY --from=builder /app/build/wasm/release.wasm ./
+
+RUN echo "✅ WASM编译完成" \
+    && ls -la ./
+
+CMD ["cp", "-r", ".", "/host-build/wasm/"]

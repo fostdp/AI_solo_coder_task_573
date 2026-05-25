@@ -1,0 +1,52 @@
+# ============================================
+# 前端React应用生产构建 Dockerfile
+# 多阶段构建：WASM编译 → 前端构建 → 输出静态文件
+# ============================================
+
+# 阶段1: WASM编译
+FROM node:20-alpine AS wasm-builder
+
+WORKDIR /app
+
+# 复制WASM相关文件
+COPY wasm/ ./wasm/
+COPY build-wasm.js ./
+
+# 编译WASM（使用JavaScript回退版本）
+RUN node build-wasm.js
+
+# 阶段2: 前端构建
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /app
+
+# 复制package文件
+COPY package*.json ./
+
+# 安装依赖
+RUN npm ci
+
+# 复制源代码
+COPY . .
+
+# 从WASM构建阶段复制编译好的WASM文件
+COPY --from=wasm-builder /app/build/wasm/ ./build/wasm/
+
+# 构建前端应用
+RUN npm run build
+
+# 阶段3: 输出构建结果
+FROM alpine:latest AS output
+
+WORKDIR /output
+
+# 复制构建好的前端文件
+COPY --from=frontend-builder /app/dist ./dist
+
+# 复制WASM文件
+COPY --from=wasm-builder /app/build/wasm/ ./dist/wasm/
+
+RUN echo "✅ 生产构建完成" \
+    && ls -la ./dist/
+
+CMD ["cp", "-r", ".", "/host-output/"]

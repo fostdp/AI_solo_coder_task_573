@@ -1,0 +1,15 @@
+{
+  "name": "composite-calculator-wasm",
+  "version": "1.0.0",
+  "description": "WASM module for composite material mechanics calculation",
+  "main": "index.js",
+  "scripts": {
+    "asbuild:debug": "asc assembly/index.ts --target debug",
+    "asbuild:release": "asc assembly/index.ts --target release",
+    "asbuild": "npm run asbuild:debug && npm run asbuild:release",
+    "test": "node tests"
+  },
+  "devDependencies": {
+    "assemblyscript": "^0.27.0"
+  }
+}
